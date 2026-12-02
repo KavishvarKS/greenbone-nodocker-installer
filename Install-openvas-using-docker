@@ -1,0 +1,83 @@
+# OpenVAS (Greenbone Community Edition) Installation via Docker
+
+Steps to install Greenbone Community Edition (OpenVAS) on Ubuntu using Docker.
+
+## Prerequisites
+
+Update the system and install base packages.
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y ca-certificates curl
+```
+
+## 1. Install Docker
+
+Add Docker's official GPG key and repository.
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+```
+
+Install Docker Engine and the Compose plugin.
+
+```bash
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+docker compose version
+```
+
+## 2. Get the Greenbone Compose File
+
+```bash
+mkdir -p ~/greenbone-community-edition && cd ~/greenbone-community-edition
+curl -f -O -L https://greenbone.github.io/docs/latest/_static/compose.yaml
+```
+
+## 3. Expose Ports on All Interfaces
+
+By default the compose file only binds to `127.0.0.1`. To access the web UI from other machines, bind to `0.0.0.0`.
+
+```bash
+sed -i 's/127.0.0.1:443:443/0.0.0.0:443:443/' compose.yaml
+sed -i 's/127.0.0.1:9392:9392/0.0.0.0:9392:9392/' compose.yaml
+```
+
+## 4. Pull and Start the Containers
+
+```bash
+docker compose -f compose.yaml pull
+docker compose -f compose.yaml up -d
+```
+
+> **Note:** `gvmd` needs some time to initialize its database and feeds after startup. Wait before running the next step, or it will fail.
+
+```bash
+sleep 60
+```
+
+## 5. Set the Admin Password
+
+```bash
+docker compose -f compose.yaml exec -u gvmd gvmd gvmd --user=admin --new-password='admin'
+```
+
+## 6. Verify
+
+```bash
+hostname -I
+docker compose -f compose.yaml ps
+```
+
+Open `https://<server-ip>:443` or `https://<server-ip>:9392` in your browser and log in with:
+
+- **Username:** `admin`
+- **Password:** `admin`
+
+> Change the default password after first login.
